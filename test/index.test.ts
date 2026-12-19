@@ -980,4 +980,62 @@ add feature
 
     expect(requests).toHaveLength(0);
   });
+
+  it("detects changesets in nested workspace directories", async ({ expect, task }) => {
+    const probot = setupProbot(task.id);
+    const { requests } = usePrState(server, {
+      files: {
+        ...baseFiles,
+        "gen2/.changeset/config.json": JSON.stringify({}),
+        "gen2/package.json": JSON.stringify({ name: "gen2-pkg" }),
+        "gen2/.changeset/nested-change.md": [{ status: "added" }, "---\n---\n"],
+      },
+      comments: [],
+    });
+
+    await probot.receive({
+      name: "pull_request",
+      payload: pullRequestOpen,
+    } as never);
+
+    const commentRequests = requests.filter((request) => request.path.includes("/comments"));
+    expect(commentRequests).toHaveLength(1);
+    const commentBody = commentRequests[0].body;
+    assert.ok(
+      commentBody &&
+        typeof commentBody === "object" &&
+        "body" in commentBody &&
+        typeof commentBody.body === "string",
+    );
+    expect(commentBody.body).toContain("Changeset detected");
+    expect(commentBody.body).toContain("next version bump");
+  });
+
+  it("ignores non-changeset markdown in nested `.changeset/` directories", async ({ expect, task }) => {
+    const probot = setupProbot(task.id);
+    const { requests } = usePrState(server, {
+      files: {
+        ...baseFiles,
+        "gen2/.changeset/README.md": [{ status: "added" }, "# README\n"],
+        "gen2/.changeset/AGENTS.md": [{ status: "added" }, "# AGENTS\n"],
+      },
+      comments: [],
+    });
+
+    await probot.receive({
+      name: "pull_request",
+      payload: pullRequestOpen,
+    } as never);
+
+    const commentRequests = requests.filter((request) => request.path.includes("/comments"));
+    expect(commentRequests).toHaveLength(1);
+    const commentBody = commentRequests[0].body;
+    assert.ok(
+      commentBody &&
+        typeof commentBody === "object" &&
+        "body" in commentBody &&
+        typeof commentBody.body === "string",
+    );
+    expect(commentBody.body).toContain("No Changeset found");
+  });
 });
