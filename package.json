@@ -31,7 +31,7 @@
     "markdown-table": "^2.0.0",
     "micromatch": "^4.0.2",
     "probot": "^12.2.4",
-    "semver": "^7.8.5",
+    "semver": "^7.8.6",
     "typescript": "^6.0.2",
     "yaml": "^2.9.0"
   },
